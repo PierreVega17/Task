@@ -1,24 +1,42 @@
-from pydantic import BaseModel, Field, field_validator
 
-class TaskCreate(BaseModel):
-    title: str = Field(min_length=3, max_length=100)
-    description: str = Field(default="", max_length=500)
+from sqlalchemy import Boolean, CheckConstraint, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database.base import Base
 
 
-class Task(BaseModel):
-    id: int
-    title: str = Field(min_length=3, max_length=100)
-    description: str = Field(default="", max_length=500)
-    completed: bool = False
+class Task(Base):
+    __tablename__ = "tasks"
+    __table_args__ = (
+        CheckConstraint(
+            "priority >= 1 AND priority <= 5",
+            name="ck_tasks_priority_range",
+        ),
+    )
 
-class TaskUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=3, max_length=100)
-    description: str | None = Field(default=None, max_length=500)
-    completed: bool | None = None
+    id: Mapped[int] = mapped_column(Integer,
+    primary_key=True
+    )
 
-    @field_validator("title", "description", "completed", mode="before")
-    @classmethod
-    def prevent_none(cls, value):
-        if value is None:
-            raise ValueError("Este campo no puede ser nulo (null).")
-        return value
+    title: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False
+    )
+
+    description: Mapped[str] = mapped_column(
+        String(500),
+        default="",
+        nullable=False
+    )
+
+    completed: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    priority: Mapped[int] = mapped_column(
+        Integer,
+        default=1,
+        nullable=False
+    )
