@@ -7,6 +7,8 @@ from app.database.base import Base
 
 from app.models.task import Task
 from app.models.task_history import TaskHistory
+from app.models.user import User
+from app.models.idempotency_key import IdempotencyKey
 from alembic import context
 import os
 from dotenv import load_dotenv
@@ -16,6 +18,7 @@ load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL is not configured")
+assert DATABASE_URL is not None
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -68,11 +71,17 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     """Run migrations in online mode."""
 
+    database_url = os.getenv("DATABASE_URL")
+    if database_url is None:
+        raise RuntimeError("DATABASE_URL is not configured")
+
     configuration = config.get_section(
         config.config_ini_section
     )
+    if configuration is None:
+        raise RuntimeError("Alembic database configuration is missing")
 
-    configuration["sqlalchemy.url"] = DATABASE_URL
+    configuration["sqlalchemy.url"] = database_url
 
     connectable = engine_from_config(
         configuration,

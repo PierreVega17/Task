@@ -1,8 +1,12 @@
 
+from collections.abc import Sequence
+
 from sqlalchemy import select, func, case
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.orm import Session
 
 from app.models.task import Task
+from app.models.user import User
 from app.schemas.task import TaskCreate, TaskUpdate
 
 
@@ -69,27 +73,27 @@ class TaskRepository:
 
         return True
 
-    def get_user_task_statistics(self):
-        stmt=(
+    def get_user_task_statistics(self) -> Sequence[RowMapping]:
+        completed_count = func.sum(
+            case((Task.completed.is_(True), 1), else_=0)
+        )
+        task_count = func.count(Task.id)
+        stmt = (
             select(
                 User.id.label("user_id"),
-                User.username.label("username"),
-                func.count(Task.id).label("total_tasks"),
+                User.email.label("email"),
+                task_count.label("total_tasks"),
+                completed_count.label("completed_tasks"),
                 func.sum(
-                    case((Task.completed.is_(True),1), else_=0)).label("completed_tasks"),
-                func.sum(
-                    case((Task.completed.is_(False), 1), else_=0)).label("pending_tasks"),
+                    case((Task.completed.is_(False), 1), else_=0)
+                ).label("pending_tasks"),
                 case(
-                    (func.count(Task.id) == 0, 0.0),
-                    else_=(
-                        100.0
-                        * func.sum(case((Task.completed.is_(True), 1), else_=0))
-                        / func.count(Task.id)
-                    ),
-                    ).label("completion_percentage"),
-                )
-                .outerjoin(Task, Task.user_id == User.id)
-                .group_by(User.id, User.username)
+                    (task_count == 0, 0.0),
+                    else_=100.0 * completed_count / task_count,
+                ).label("completion_percentage"),
             )
+            .outerjoin(Task, Task.user_id == User.id)
+            .group_by(User.id, User.email)
+        )
         return self.db.execute(stmt).mappings().all()
         
